@@ -1,0 +1,25 @@
+when:
+  - event: [manual, push]
+
+steps:
+  - name: check-vars
+    image: alpine
+    commands:
+      - "[ -n \"$IMAGE_TAG\" ] || (echo 'IMAGE_TAG not set, skipping deploy'; exit 78)"
+
+  - name: deploy
+    image: bitnami/kubectl:latest
+    commands:
+      - "kubectl set image deployment/council-complaints-web web=${IMAGE_NAME}:${IMAGE_TAG} -n council-complaints"
+      - "kubectl set image deployment/council-complaints-worker worker=${IMAGE_NAME}:${IMAGE_TAG} -n council-complaints"
+      - "kubectl rollout status deployment/council-complaints-web -n council-complaints --timeout=300s"
+      - "kubectl rollout status deployment/council-complaints-worker -n council-complaints --timeout=300s"
+
+  - name: notify
+    image: plugins/slack
+    settings:
+      webhook:
+        from_secret: slack-webhook-url
+      channel: general
+    when:
+      - status: [success, failure]
